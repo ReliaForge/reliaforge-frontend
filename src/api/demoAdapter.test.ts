@@ -8,9 +8,10 @@ describe("demoApi", () => {
       demoApi.listPlugins(),
     ])
 
+    expect(status.version).toBe("0.2.0")
     expect(status.plugins).toEqual({
-      total: 8,
-      running: 8,
+      total: 12,
+      running: 12,
       degraded: 0,
       stopped: 0,
       error: 0,
@@ -24,6 +25,10 @@ describe("demoApi", () => {
       "gitops_argocd",
       "observability",
       "ops_audit",
+      "docker_compose",
+      "edge_health",
+      "storage_backup",
+      "ops_runbooks",
     ])
     expect(catalog.plugins.every((plugin) => plugin.available_actions.length === 0)).toBe(true)
     expect(catalog.plugins[1].dependencies).toEqual([
@@ -31,11 +36,24 @@ describe("demoApi", () => {
     ])
     expect(catalog.plugins[1].health.details).toEqual({ service_running: true })
     expect(catalog.plugins[2].dependencies.every((dep) => dep.optional)).toBe(true)
+    expect(catalog.plugins[2].dependencies.map((dep) => dep.id)).toEqual([
+      "proxmox",
+      "kubernetes",
+      "observability",
+      "gitops_argocd",
+      "ops_audit",
+      "docker_compose",
+      "edge_health",
+      "storage_backup",
+    ])
+    expect(catalog.plugins[2].health.details).toEqual({ providers_configured: 8 })
     expect(catalog.plugins[2].frontend.nav[0]).toMatchObject({
       label: "Overview",
       label_zh: "总览",
       section: "workspace",
     })
+    const opsRunbooks = catalog.plugins.find((plugin) => plugin.id === "ops_runbooks")
+    expect(opsRunbooks?.frontend.ui_mode).toBe("schema")
   })
 
   it("returns independent objects so consumers cannot mutate the fixture", async () => {
@@ -44,7 +62,7 @@ describe("demoApi", () => {
     first.plugins.push(first.plugins[0])
 
     const second = await demoApi.listPlugins()
-    expect(second.plugins).toHaveLength(8)
+    expect(second.plugins).toHaveLength(12)
     expect(second.plugins[0].settings_schema).not.toHaveProperty("tampered")
   })
 
@@ -59,5 +77,27 @@ describe("demoApi", () => {
     const controller = new AbortController()
     controller.abort()
     await expect(demoApi.listPlugins(controller.signal)).rejects.toHaveProperty("name", "AbortError")
+    await expect(demoApi.getOperatorIdentity(controller.signal)).rejects.toHaveProperty("name", "AbortError")
+  })
+
+  it("returns an independent operator identity fixture", async () => {
+    const first = await demoApi.getOperatorIdentity()
+    expect(first).toEqual({
+      identity: "sre-demo@example.com",
+      source: "demo",
+      role: "admin",
+      groups: ["sre-admin"],
+    })
+
+    first.groups.push("tampered")
+    first.role = "viewer"
+
+    const second = await demoApi.getOperatorIdentity()
+    expect(second).toEqual({
+      identity: "sre-demo@example.com",
+      source: "demo",
+      role: "admin",
+      groups: ["sre-admin"],
+    })
   })
 })

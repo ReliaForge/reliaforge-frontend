@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  parseOperatorIdentityResponse,
   parsePlatformStatusResponse,
   parsePluginListResponse,
   parsePluginView,
@@ -98,12 +99,14 @@ describe("API response contracts", () => {
     }).plugins.running).toBe(1)
   })
 
-  it("rejects unknown actions, invalid frontend metadata, and inconsistent counts", () => {
+  it("accepts schema ui_mode and rejects unknown actions, invalid frontend metadata, and inconsistent counts", () => {
+    expect(parsePluginView({ ...plugin, frontend: { ui_mode: "schema" } }).frontend.ui_mode)
+      .toBe("schema")
     expect(() => parsePluginView({ ...plugin, available_actions: ["delete"] }))
       .toThrow("Invalid API response: plugin.available_actions.")
     expect(() => parsePluginView({ ...plugin, dependencies: [{ id: "a", version: "1", optional: "yes" }] }))
       .toThrow("Invalid API response: plugin.dependencies.optional.")
-    expect(() => parsePluginView({ ...plugin, frontend: { ui_mode: "schema" } }))
+    expect(() => parsePluginView({ ...plugin, frontend: { ui_mode: "iframe" } }))
       .toThrow("Invalid API response: plugin.frontend.ui_mode.")
     expect(() => parsePluginView({ ...plugin, frontend: { nav: [{ label: "Bad", path: "/BadPath" }] } }))
       .toThrow("Invalid API response: plugin.frontend.nav.path.")
@@ -116,5 +119,59 @@ describe("API response contracts", () => {
       version: "0.1.0",
       plugins: { total: 2, running: 1, degraded: 0, stopped: 0, error: 0 },
     })).toThrow("Invalid API response: status.plugins.total.")
+  })
+
+  it("parses valid operator identity responses and defaults omitted groups", () => {
+    const admin = parseOperatorIdentityResponse({
+      identity: "sre-lead@example.com",
+      source: "proxy",
+      role: "admin",
+      groups: ["sre-admin", "platform"],
+    })
+    expect(admin).toEqual({
+      identity: "sre-lead@example.com",
+      source: "proxy",
+      role: "admin",
+      groups: ["sre-admin", "platform"],
+    })
+
+    const viewer = parseOperatorIdentityResponse({
+      identity: "observer",
+      source: "development",
+      role: "viewer",
+    })
+    expect(viewer).toEqual({
+      identity: "observer",
+      source: "development",
+      role: "viewer",
+      groups: [],
+    })
+
+    const operator = parseOperatorIdentityResponse({
+      identity: "oncall",
+      source: "",
+      role: "operator",
+      groups: ["oncall"],
+    })
+    expect(operator.role).toBe("operator")
+  })
+
+  it("rejects malformed operator identity responses", () => {
+    expect(() => parseOperatorIdentityResponse(null))
+      .toThrow("Invalid API response: identity.")
+    expect(() => parseOperatorIdentityResponse({ identity: "", source: "proxy", role: "admin" }))
+      .toThrow("Invalid API response: identity.identity.")
+    expect(() => parseOperatorIdentityResponse({ identity: "   ", source: "proxy", role: "admin" }))
+      .toThrow("Invalid API response: identity.identity.")
+    expect(() => parseOperatorIdentityResponse({ identity: 42, source: "proxy", role: "admin" }))
+      .toThrow("Invalid API response: identity.identity.")
+    expect(() => parseOperatorIdentityResponse({ identity: "ops", source: 123, role: "admin" }))
+      .toThrow("Invalid API response: identity.source.")
+    expect(() => parseOperatorIdentityResponse({ identity: "ops", source: "proxy", role: "superuser" }))
+      .toThrow("Invalid API response: identity.role.")
+    expect(() => parseOperatorIdentityResponse({ identity: "ops", source: "proxy", role: "admin", groups: "sre" }))
+      .toThrow("Invalid API response: identity.groups.")
+    expect(() => parseOperatorIdentityResponse({ identity: "ops", source: "proxy", role: "admin", groups: ["ok", 99] }))
+      .toThrow("Invalid API response: identity.groups.")
   })
 })

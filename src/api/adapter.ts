@@ -1,4 +1,5 @@
 import type {
+  OperatorIdentityResponse,
   PlatformStatusResponse,
   PluginAction,
   PluginListResponse,
@@ -14,4 +15,5 @@ export interface ReliaForgeApi {
     action: PluginAction,
     signal?: AbortSignal,
   ) => Promise<PluginView>
+  getOperatorIdentity: (signal?: AbortSignal) => Promise<OperatorIdentityResponse>
 }

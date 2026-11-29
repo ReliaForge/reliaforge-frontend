@@ -23,7 +23,7 @@ Open `http://127.0.0.1:5530`. Make sure `RELIAFORGE_CORS_ORIGINS` on the backend
 
 ## Online demo build
 
-[demo.reliaforge.dev](https://demo.reliaforge.dev/) runs in the browser with static plugin metadata and built-in mock views for `infra_overview`, `proxmox`, `kubernetes`, `gitops_argocd`, `observability`, and `ops_audit`, without calling `/api/v1`.
+[demo.reliaforge.dev](https://demo.reliaforge.dev/) runs in the browser with static plugin metadata and built-in mock views for all 9 official ESM plugins (`infra_overview`, `proxmox`, `kubernetes`, `docker_compose`, `gitops_argocd`, `observability`, `edge_health`, `storage_backup`, and `ops_audit`) and schema-driven `ops_runbooks`, without calling `/api/v1`.
 
 ```bash
 npm run build:demo

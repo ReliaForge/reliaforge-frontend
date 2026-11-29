@@ -1,7 +1,9 @@
 import type { PluginMeta } from "@reliaforge/plugin-sdk"
+import { isDemo } from "@/config/buildMode"
 import type { Locale, MessageKey } from "@/i18n/messages"
 import type { Translator } from "@/i18n/types"
-import type { PluginView } from "@/types/plugin"
+import { isHomeWorkspacePlugin } from "@/runtime/homeWorkspace"
+import type { PluginSummary, PluginView } from "@/types/plugin"
 
 export interface PluginPresentation {
   name: string
@@ -34,6 +36,22 @@ const KNOWN_FIXTURES: Record<string, FixtureSpec> = {
     nameKey: "fixture.runbookName",
     descriptionKey: "fixture.runbookDescription",
   },
+  ops_runbooks: {
+    canonicalName: "Python Runbooks",
+    canonicalDescription: "Zero-frontend schema-driven Python runbooks rendered natively in the console.",
+    nameKey: "fixture.opsRunbooksName",
+    descriptionKey: "fixture.opsRunbooksDescription",
+  },
+}
+
+const STANDARD_CATEGORIES: Record<string, MessageKey> = {
+  Infrastructure: "category.infrastructure",
+  Observability: "category.observability",
+  Operations: "category.operations",
+  Delivery: "category.delivery",
+  Governance: "category.governance",
+  Examples: "category.examples",
+  Platform: "category.platform",
 }
 
 function localizedMetaField(
@@ -46,9 +64,11 @@ function localizedMetaField(
   return locale === "zh" ? (meta[zhKey] ?? meta[enKey]) : meta[enKey]
 }
 
-function resolveCategory(plugin: PluginView, hasFixture: boolean, t: Translator): string {
-  if (hasFixture && plugin.frontend.category === "Examples") return t("fixture.examples")
-  return plugin.frontend.category || t("common.extension")
+function resolveCategory(plugin: PluginView, t: Translator): string {
+  const rawCategory = plugin.frontend.category
+  const categoryKey = rawCategory ? STANDARD_CATEGORIES[rawCategory] : undefined
+  if (categoryKey) return t(categoryKey)
+  return rawCategory || t("common.extension")
 }
 
 function resolveText(
@@ -61,6 +81,38 @@ function resolveText(
   if (metaText) return metaText
   if (key && rawText === canonicalText) return t(key)
   return rawText
+}
+
+/** Returns true when a plugin reports itself as optional and unconfigured. */
+export function isUnconfigured(plugin: PluginView): boolean {
+  return plugin.health.details?.configured === false
+}
+
+/** Returns true when a plugin needs operator attention (degraded/error and not merely unconfigured). */
+export function isAttentionPlugin(plugin: PluginView): boolean {
+  if (isUnconfigured(plugin)) return false
+  return plugin.state === "error" || plugin.health.status === "error" || plugin.health.status === "degraded"
+}
+
+/** Computes effective attention count by discounting unconfigured optional plugins from summary degraded/error counts. */
+export function countEffectiveAttention(summary: PluginSummary, plugins: PluginView[]): number {
+  const unconfiguredAttention = plugins.filter(
+    (plugin) => isUnconfigured(plugin) && (plugin.health.status === "degraded" || plugin.health.status === "error"),
+  ).length
+  return Math.max(0, summary.degraded + summary.error - unconfiguredAttention)
+}
+
+/** Returns true when a running plugin exposes an interactive workspace UI. */
+export function canOpenPluginWorkspace(plugin: PluginView, loadedRoutesCount = 0): boolean {
+  if (plugin.state !== "running") return false
+  if (plugin.frontend.ui_mode === "schema") return true
+  if (plugin.frontend.ui_mode !== "esm") return false
+  return plugin.frontend.nav.length > 0 || loadedRoutesCount > 0 || isDemo
+}
+
+/** Resolves the workspace route for a plugin, mapping active infra_overview to root. */
+export function resolvePluginWorkspaceRoute(plugin: PluginView, pathFor: (path: string) => string): string {
+  return isHomeWorkspacePlugin(plugin) ? pathFor("/") : pathFor(`/p/${encodeURIComponent(plugin.id)}`)
 }
 
 export function pluginPresentation(
@@ -90,6 +142,6 @@ export function pluginPresentation(
       descKey,
       t,
     ),
-    category: resolveCategory(plugin, Boolean(fixture), t),
+    category: resolveCategory(plugin, t),
   }
 }

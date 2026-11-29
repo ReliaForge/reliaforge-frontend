@@ -62,8 +62,48 @@ a {
   background: rgb(var(--accent));
 }
 
+:root.dark,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: 11 12 14;
+  --panel: 18 19 22;
+  --panel-inset: 24 26 30;
+  --line: 40 43 49;
+  --ink: 236 238 241;
+  --muted: 148 156 168;
+  --accent: 52 211 153;
+  --accent-ink: 5 46 31;
+  --accent-soft: 16 58 43;
+  --success: 34 197 94;
+  --success-soft: 17 55 34;
+  --success-ink: 110 231 183;
+  --warning: 245 158 11;
+  --warning-soft: 58 40 14;
+  --warning-ink: 252 211 77;
+  --danger: 248 113 113;
+  --danger-button-ink: 69 10 10;
+  --danger-soft: 69 26 26;
+  --danger-ink: 254 202 202;
+  --info: 96 165 250;
+  --info-soft: 23 44 77;
+  --info-ink: 147 197 253;
+  --neutral: 148 156 168;
+  --neutral-soft: 32 35 42;
+  --neutral-ink: 203 210 220;
+  --inverse: 7 8 10;
+  --inverse-ink: 236 238 241;
+  --inverse-muted: 148 156 168;
+  --code-ink: 167 243 208;
+  --shadow: 0 0 0;
+}
+
+:root.dark .brand-mark,
+:root[data-theme="dark"] .brand-mark {
+  filter: brightness(0) invert(1);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --canvas: 11 12 14;
     --panel: 18 19 22;
@@ -97,7 +137,7 @@ a {
     --shadow: 0 0 0;
   }
 
-  .brand-mark {
+  :root:not([data-theme="light"]) .brand-mark {
     filter: brightness(0) invert(1);
   }
 }

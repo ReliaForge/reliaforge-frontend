@@ -16,21 +16,20 @@ test("live backend executes an authorized lifecycle transition", async ({ page }
   test.skip(testInfo.project.name !== "chromium", "Run the real mutation once.")
 
   await page.goto("/plugins/runbook")
-  let confirmationSeen = false
-  page.once("dialog", async (dialog) => {
-    confirmationSeen = true
-    expect(dialog.message()).toBe("Restart this plugin?")
-    await dialog.accept()
-  })
+  await page.getByRole("button", { name: "Restart" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText("Restart this plugin?")
+
   const restartResponse = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
       response.url().endsWith("/api/v1/plugins/runbook/restart"),
   )
-  await page.getByRole("button", { name: "Restart" }).click()
+  await dialog.getByRole("button", { name: "Confirm" }).click()
+  await expect(dialog).toHaveCount(0)
 
   const response = await restartResponse
-  expect(confirmationSeen).toBe(true)
   expect(response.status()).toBe(200)
   await expect(response.json()).resolves.toMatchObject({ id: "runbook", state: "running" })
   await expect(page.getByText("running", { exact: true })).toBeVisible()

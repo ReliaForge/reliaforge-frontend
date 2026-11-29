@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { api } from "@/api/client"
-import { getPlatformStatus, getPlugin, listPlugins, runPluginAction } from "@/api/plugins"
+import {
+  getOperatorIdentity,
+  getPlatformStatus,
+  getPlugin,
+  listPlugins,
+  runPluginAction,
+} from "@/api/plugins"
 import type { PluginView } from "@/types/plugin"
 
 afterEach(() => vi.restoreAllMocks())
@@ -55,5 +61,18 @@ describe("plugin API", () => {
       signal: undefined,
       timeout: 310_000,
     })
+  })
+
+  it("returns the parsed operator identity payload", async () => {
+    const controller = new AbortController()
+    const payload = {
+      identity: "sre@example.com",
+      source: "proxy",
+      role: "operator",
+      groups: ["sre-ops"],
+    }
+    vi.spyOn(api, "get").mockResolvedValue({ data: payload })
+    await expect(getOperatorIdentity(controller.signal)).resolves.toEqual(payload)
+    expect(api.get).toHaveBeenCalledWith("/me", { signal: controller.signal })
   })
 })

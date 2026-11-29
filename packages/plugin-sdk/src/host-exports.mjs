@@ -230,6 +230,8 @@ export const HOST_MODULE_EXPORTS = {
       "ConfirmActionDialog",
       "LogViewer",
       "TerminalPane",
+      "CodeDiffViewer",
+      "TargetSwitcher",
       "apiFetch",
       "createEventSource",
       "createWebSocketUrl",

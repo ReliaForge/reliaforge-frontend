@@ -23,7 +23,7 @@ npm run dev
 
 ## 在线演示构建
 
-[demo.reliaforge.dev](https://demo.reliaforge.dev/?lang=zh) 纯浏览器运行，内置六个官方插件的模拟数据与交互视图（含模拟 LXC 终端与滚动日志），不发起任何 `/api/v1` 请求。
+[demo.reliaforge.dev](https://demo.reliaforge.dev/?lang=zh) 纯浏览器运行，使用静态插件元数据，内置九个官方 ESM 插件（`infra_overview`、`proxmox`、`kubernetes`、`docker_compose`、`gitops_argocd`、`observability`、`edge_health`、`storage_backup`、`ops_audit`）与 Schema 驱动的 `ops_runbooks` 模拟交互视图，不发起任何 `/api/v1` 请求。
 
 ```bash
 npm run build:demo

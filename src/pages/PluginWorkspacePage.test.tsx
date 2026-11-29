@@ -1,4 +1,5 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { getPlatformStatus, getPlugin, listPlugins } from "@/api/plugins"
@@ -6,6 +7,34 @@ import { LocaleProvider } from "@/i18n/LocaleProvider"
 import { HomePage, PluginWorkspacePage } from "@/pages/PluginWorkspacePage"
 import { PluginRuntimeProvider } from "@/runtime/PluginRuntimeProvider"
 import type { PluginView } from "@/types/plugin"
+
+const demoMockState = vi.hoisted(() => ({
+  isDemo: false,
+  failTransport: false,
+}))
+
+vi.mock("@/config/buildMode", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/config/buildMode")>()
+  return {
+    ...actual,
+    get isDemo() {
+      return demoMockState.isDemo
+    },
+  }
+})
+
+vi.mock("@/demo/demoRunbookTransport", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/demo/demoRunbookTransport")>()
+  return {
+    ...actual,
+    createDemoRunbookTransport: () => {
+      if (demoMockState.failTransport) {
+        throw new Error("Demo transport chunk failed")
+      }
+      return actual.createDemoRunbookTransport()
+    },
+  }
+})
 
 vi.mock("@/api/plugins", () => ({
   listPlugins: vi.fn(),
@@ -47,8 +76,49 @@ const infraOverviewPlugin: PluginView = {
   },
 }
 
+const schemaRunbookPlugin: PluginView = {
+  ...proxmoxPlugin,
+  id: "runbook",
+  name: "Runbook Preview",
+  frontend: {
+    category: "Examples",
+    ui_mode: "schema",
+    nav: [{ label: "Runbooks", label_zh: "运维手册", path: "", icon: "terminal", order: 30, section: "operations" }],
+    provides_themes: [],
+    entry_url: null,
+    style_url: null,
+  },
+}
+
+const demoOpsRunbooksPlugin: PluginView = {
+  ...schemaRunbookPlugin,
+  id: "ops_runbooks",
+  name: "Python Runbooks",
+  frontend: {
+    ...schemaRunbookPlugin.frontend,
+    category: "Operations",
+  },
+}
+
+const demoNonePlugin: PluginView = {
+  ...proxmoxPlugin,
+  id: "demo",
+  name: "Demo",
+  frontend: {
+    category: "Examples",
+    ui_mode: "none",
+    nav: [],
+    provides_themes: [],
+    entry_url: null,
+    style_url: null,
+  },
+}
+
 afterEach(() => {
   cleanup()
+  demoMockState.isDemo = false
+  demoMockState.failTransport = false
+  vi.unstubAllGlobals()
   vi.resetAllMocks()
   window.localStorage.clear()
 })
@@ -198,5 +268,138 @@ describe("PluginWorkspacePage and HomePage", () => {
 
     expect(await screen.findByText("Could not load workspace")).toBeInTheDocument()
     expect(screen.getByRole("alert")).toHaveTextContent("Catalog read failed")
+  })
+
+  it("renders SchemaRunbookWorkspace natively for running ui_mode:schema plugins and shows stopped notice when stopped", async () => {
+    vi.mocked(listPlugins).mockResolvedValueOnce({ plugins: [schemaRunbookPlugin] })
+    vi.mocked(getPlugin).mockResolvedValueOnce(schemaRunbookPlugin)
+    const importModule = vi.fn()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          plugin_id: "runbook",
+          title: "Runbook Operations",
+          description: "Schema-rendered ops actions",
+          actions: [
+            {
+              id: "service.health_check",
+              title: "Health Snapshot",
+              risk: "safe",
+              minimum_role: "viewer",
+              confirm: false,
+              parameters_schema: { type: "object", properties: {} },
+            },
+          ],
+          recent_runs: [],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const { container, unmount } = render(
+      <MemoryRouter initialEntries={["/p/runbook"]}>
+        <LocaleProvider>
+          <PluginRuntimeProvider apiOrigin="https://ops.example.com" importModule={importModule}>
+            <Routes>
+              <Route path="/p/:pluginId/*" element={<PluginWorkspacePage />} />
+            </Routes>
+          </PluginRuntimeProvider>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole("heading", { name: "Runbook Operations" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Run Action" })).toBeInTheDocument()
+    expect(container.querySelector('[data-rf-plugin="runbook"]')).not.toBeNull()
+    expect(importModule).not.toHaveBeenCalled()
+    unmount()
+
+    const stoppedSchema = { ...schemaRunbookPlugin, state: "stopped" as const }
+    vi.mocked(listPlugins).mockResolvedValueOnce({ plugins: [stoppedSchema] })
+    vi.mocked(getPlugin).mockResolvedValueOnce(stoppedSchema)
+
+    render(
+      <MemoryRouter initialEntries={["/p/runbook"]}>
+        <LocaleProvider>
+          <PluginRuntimeProvider apiOrigin="https://ops.example.com" importModule={importModule}>
+            <Routes>
+              <Route path="/p/:pluginId/*" element={<PluginWorkspacePage />} />
+            </Routes>
+          </PluginRuntimeProvider>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText("Plugin is not running")).toBeInTheDocument()
+    expect(importModule).not.toHaveBeenCalled()
+  })
+
+  it("renders DemoSchemaRunbookWorkspace in demo mode without network calls and handles demo fallbacks", async () => {
+    const user = userEvent.setup()
+    demoMockState.isDemo = true
+    const fetchSpy = vi.fn(() => Promise.reject(new Error("Unexpected network request in demo mode")))
+    vi.stubGlobal("fetch", fetchSpy)
+
+    vi.mocked(listPlugins).mockResolvedValueOnce({ plugins: [demoOpsRunbooksPlugin, demoNonePlugin] })
+    vi.mocked(getPlugin).mockResolvedValueOnce(demoOpsRunbooksPlugin)
+
+    const { container, unmount } = render(
+      <MemoryRouter initialEntries={["/p/ops_runbooks"]}>
+        <LocaleProvider>
+          <PluginRuntimeProvider>
+            <Routes>
+              <Route path="/p/:pluginId/*" element={<PluginWorkspacePage />} />
+            </Routes>
+          </PluginRuntimeProvider>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole("heading", { name: "Python Operations Runbooks" })).toBeInTheDocument()
+    expect(container.querySelector('[data-rf-plugin="ops_runbooks"]')).not.toBeNull()
+
+    await user.click(screen.getByRole("button", { name: "Run Action" }))
+    const output = await screen.findByTestId("runbook-output-panel")
+    expect(within(output).getByText("demo-run-003")).toBeInTheDocument()
+    expect(within(output).getByText(/"p95_latency_ms": 21/)).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    unmount()
+
+    // Non-schema plugin without built-in demo module shows demo notice
+    vi.mocked(listPlugins).mockResolvedValueOnce({ plugins: [demoNonePlugin] })
+    vi.mocked(getPlugin).mockResolvedValueOnce(demoNonePlugin)
+    const noneView = render(
+      <MemoryRouter initialEntries={["/p/demo"]}>
+        <LocaleProvider>
+          <PluginRuntimeProvider>
+            <Routes>
+              <Route path="/p/:pluginId/*" element={<PluginWorkspacePage />} />
+            </Routes>
+          </PluginRuntimeProvider>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText("Live backend required")).toBeInTheDocument()
+    noneView.unmount()
+
+    // Failed demo transport chunk surfaces load error cleanly
+    demoMockState.failTransport = true
+    vi.mocked(listPlugins).mockResolvedValueOnce({ plugins: [demoOpsRunbooksPlugin] })
+    vi.mocked(getPlugin).mockResolvedValueOnce(demoOpsRunbooksPlugin)
+    render(
+      <MemoryRouter initialEntries={["/p/ops_runbooks"]}>
+        <LocaleProvider>
+          <PluginRuntimeProvider>
+            <Routes>
+              <Route path="/p/:pluginId/*" element={<PluginWorkspacePage />} />
+            </Routes>
+          </PluginRuntimeProvider>
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText("Could not load workspace")).toBeInTheDocument()
+    expect(screen.getByText("Demo transport chunk failed")).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

@@ -3,6 +3,7 @@ import { demoApi } from "@/api/demoAdapter"
 import { httpApi } from "@/api/httpAdapter"
 import { isDemo } from "@/config/buildMode"
 import type {
+  OperatorIdentityResponse,
   PlatformStatusResponse,
   PluginAction,
   PluginListResponse,
@@ -29,4 +30,8 @@ export async function runPluginAction(
   signal?: AbortSignal,
 ): Promise<PluginView> {
   return activeApi.runPluginAction(pluginId, action, signal)
+}
+
+export async function getOperatorIdentity(signal?: AbortSignal): Promise<OperatorIdentityResponse> {
+  return activeApi.getOperatorIdentity(signal)
 }

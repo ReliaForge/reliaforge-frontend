@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Link, Navigate, Route, Routes, useParams } from "react-router-dom"
 import type { ReliaForgeFrontendPlugin } from "@reliaforge/plugin-sdk"
 import { StatePanel } from "@/components/common/StatePanel"
@@ -11,7 +11,9 @@ import { useLocale } from "@/i18n/useLocale"
 import { OverviewPage } from "@/pages/OverviewPage"
 import { usePluginRuntime } from "@/runtime/PluginRuntimeProvider"
 import { buildPluginPath, PluginRouteContext } from "@/runtime/pluginRouting"
+import { SchemaRunbookWorkspace } from "@/pages/SchemaRunbookWorkspace"
 import type { PluginView } from "@/types/plugin"
+import type { SchemaRunbookTransport } from "@/types/runbook"
 
 function renderUnavailableWorkspace(
   plugin: PluginView,
@@ -19,17 +21,6 @@ function renderUnavailableWorkspace(
   t: Translator,
   hasLoadedModule: boolean,
 ): ReactNode | null {
-  if (isDemo) {
-    if (hasLoadedModule) return null
-    return (
-      <StatePanel
-        kind="empty"
-        title={t("workspace.demoTitle")}
-        description={t("workspace.demoDescription")}
-        action={detailLink}
-      />
-    )
-  }
   if (plugin.state !== "running") {
     return (
       <StatePanel
@@ -39,6 +30,20 @@ function renderUnavailableWorkspace(
         action={detailLink}
       />
     )
+  }
+  if (isDemo) {
+    if (hasLoadedModule || plugin.frontend.ui_mode === "schema") return null
+    return (
+      <StatePanel
+        kind="empty"
+        title={t("workspace.demoTitle")}
+        description={t("workspace.demoDescription")}
+        action={detailLink}
+      />
+    )
+  }
+  if (plugin.frontend.ui_mode === "schema") {
+    return null
   }
   if (plugin.frontend.ui_mode !== "esm" || !plugin.frontend.entry_url) {
     return (
@@ -51,6 +56,73 @@ function renderUnavailableWorkspace(
     )
   }
   return null
+}
+
+function isNativeSchemaWorkspace(plugin: PluginView): boolean {
+  return plugin.state === "running" && plugin.frontend.ui_mode === "schema"
+}
+
+function DemoSchemaRunbookWorkspace({ plugin }: { plugin: PluginView }) {
+  const { t } = useLocale()
+  const [transport, setTransport] = useState<SchemaRunbookTransport | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    import("@/demo/demoRunbookTransport")
+      .then(({ createDemoRunbookTransport }) => {
+        if (!cancelled) setTransport(createDemoRunbookTransport())
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Failed to load demo runbook workspace.")
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (loadError) {
+    return <StatePanel kind="error" title={t("workspace.loadErrorTitle")} description={loadError} />
+  }
+  if (!transport) {
+    return <StatePanel kind="loading" title={t("workspace.loadingTitle")} />
+  }
+  return <SchemaRunbookWorkspace plugin={plugin} transport={transport} />
+}
+
+function renderSchemaWorkspace(plugin: PluginView): ReactNode {
+  return (
+    <div data-rf-plugin={plugin.id}>
+      <PluginErrorBoundary pluginId={plugin.id}>
+        <PluginRouteContext.Provider value={plugin.id}>
+          {isDemo ? (
+            <DemoSchemaRunbookWorkspace key={plugin.id} plugin={plugin} />
+          ) : (
+            <SchemaRunbookWorkspace plugin={plugin} />
+          )}
+        </PluginRouteContext.Provider>
+      </PluginErrorBoundary>
+    </div>
+  )
+}
+
+function renderEsmWorkspace(
+  plugin: PluginView,
+  loadedModule: ReliaForgeFrontendPlugin | undefined,
+  detailLink: ReactNode,
+  runtime: ReturnType<typeof usePluginRuntime>,
+  t: Translator,
+): ReactNode {
+  const loadError = runtime.errors[plugin.id] ?? (!loadedModule ? runtime.catalogError : null)
+  if (loadError) {
+    return <StatePanel kind="error" title={t("workspace.loadErrorTitle")} description={loadError} onRetry={runtime.refresh} />
+  }
+  if (!loadedModule) {
+    return <StatePanel kind="loading" title={t("workspace.loadingTitle")} />
+  }
+  return <PluginRoutesView plugin={plugin} loadedModule={loadedModule} detailLink={detailLink} />
 }
 
 function PluginRoutesView({
@@ -115,14 +187,11 @@ function renderRuntimePendingOrError(
   const unavailable = renderUnavailableWorkspace(plugin, detailLink, t, Boolean(loadedModule))
   if (unavailable) return unavailable
 
-  const loadError = runtime.errors[plugin.id] ?? (!loadedModule ? runtime.catalogError : null)
-  if (loadError) {
-    return <StatePanel kind="error" title={t("workspace.loadErrorTitle")} description={loadError} onRetry={runtime.refresh} />
+  if (isNativeSchemaWorkspace(plugin)) {
+    return renderSchemaWorkspace(plugin)
   }
-  if (!loadedModule) {
-    return <StatePanel kind="loading" title={t("workspace.loadingTitle")} />
-  }
-  return <PluginRoutesView plugin={plugin} loadedModule={loadedModule} detailLink={detailLink} />
+
+  return renderEsmWorkspace(plugin, loadedModule, detailLink, runtime, t)
 }
 
 export function HomePage() {

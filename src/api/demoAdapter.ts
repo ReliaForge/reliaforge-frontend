@@ -1,5 +1,6 @@
 import type { ReliaForgeApi } from "@/api/adapter"
 import {
+  parseOperatorIdentityResponse,
   parsePlatformStatusResponse,
   parsePluginListResponse,
   parsePluginView,
@@ -106,6 +107,9 @@ const demoCatalog = parsePluginListResponse({
         { id: "observability", version: "^1.0.0", optional: true },
         { id: "gitops_argocd", version: "^1.0.0", optional: true },
         { id: "ops_audit", version: "^1.0.0", optional: true },
+        { id: "docker_compose", version: "^1.0.0", optional: true },
+        { id: "edge_health", version: "^1.0.0", optional: true },
+        { id: "storage_backup", version: "^1.0.0", optional: true },
       ],
       capabilities: ["infra_overview.topology"],
       settings_schema: {
@@ -130,7 +134,7 @@ const demoCatalog = parsePluginListResponse({
           },
         ],
       },
-      health: { status: "healthy", details: { providers_configured: 0 } },
+      health: { status: "healthy", details: { providers_configured: 8 } },
     },
     {
       id: "proxmox",
@@ -306,13 +310,157 @@ const demoCatalog = parsePluginListResponse({
       },
       health: { status: "healthy", details: { persistent: false } },
     },
+    {
+      id: "docker_compose",
+      name: "Docker Compose",
+      version: "1.0.0",
+      description: "Inspects Docker Compose stacks, container logs, config diffs, and guarded container operations.",
+      api_version: "v1",
+      state: "running",
+      available_actions: [],
+      dependencies: [{ id: "ops_audit", version: "^1.0.0", optional: true }],
+      capabilities: ["docker.inventory", "docker.logs", "docker.actions"],
+      settings_schema: {
+        additionalProperties: false,
+        properties: {
+          api_url: { type: "string", default: "unix:///var/run/docker.sock" },
+          read_only: { type: "boolean", default: true },
+        },
+        title: "DockerComposeSettings",
+        type: "object",
+      },
+      frontend: {
+        category: "Infrastructure",
+        ui_mode: "esm",
+        nav: [
+          {
+            label: "Docker",
+            label_zh: "Docker",
+            path: "",
+            icon: "boxes",
+            order: 35,
+            section: "workspace",
+          },
+        ],
+      },
+      health: { status: "healthy", details: { read_only: true } },
+    },
+    {
+      id: "edge_health",
+      name: "Edge Health",
+      version: "1.0.0",
+      description: "Monitors HTTP/TCP endpoints, TLS certificate expiration, and split-horizon DNS checks.",
+      api_version: "v1",
+      state: "running",
+      available_actions: [],
+      dependencies: [{ id: "ops_audit", version: "^1.0.0", optional: true }],
+      capabilities: ["edge.health"],
+      settings_schema: {
+        additionalProperties: false,
+        properties: {
+          poll_interval_seconds: { type: "integer", default: 60 },
+        },
+        title: "EdgeHealthSettings",
+        type: "object",
+      },
+      frontend: {
+        category: "Observability",
+        ui_mode: "esm",
+        nav: [
+          {
+            label: "Edge Health",
+            label_zh: "边缘拨测",
+            path: "",
+            icon: "globe",
+            order: 55,
+            section: "workspace",
+          },
+        ],
+      },
+      health: { status: "healthy", details: { targets_configured: 5 } },
+    },
+    {
+      id: "storage_backup",
+      name: "Storage & Backup",
+      version: "1.0.0",
+      description: "Verifies mountpoints, storage pool health, and backup freshness SLAs.",
+      api_version: "v1",
+      state: "running",
+      available_actions: [],
+      dependencies: [{ id: "ops_audit", version: "^1.0.0", optional: true }],
+      capabilities: ["storage.backup"],
+      settings_schema: {
+        additionalProperties: false,
+        properties: {
+          poll_interval_seconds: { type: "integer", default: 120 },
+        },
+        title: "StorageBackupSettings",
+        type: "object",
+      },
+      frontend: {
+        category: "Infrastructure",
+        ui_mode: "esm",
+        nav: [
+          {
+            label: "Storage",
+            label_zh: "存储与备份",
+            path: "",
+            icon: "hard-drive",
+            order: 60,
+            section: "workspace",
+          },
+        ],
+      },
+      health: { status: "healthy", details: { mounts_configured: 4 } },
+    },
+    {
+      id: "ops_runbooks",
+      name: "Python Runbooks",
+      version: "1.0.0",
+      description: "Zero-frontend schema-driven Python runbooks rendered natively in the console.",
+      api_version: "v1",
+      state: "running",
+      available_actions: [],
+      dependencies: [{ id: "ops_audit", version: "^1.0.0", optional: true }],
+      capabilities: ["runbooks.schema"],
+      settings_schema: {
+        additionalProperties: false,
+        properties: {
+          action_timeout_seconds: { type: "integer", default: 60 },
+        },
+        title: "OpsRunbooksSettings",
+        type: "object",
+      },
+      frontend: {
+        category: "Operations",
+        ui_mode: "schema",
+        nav: [
+          {
+            label: "Runbooks",
+            label_zh: "运维手册",
+            path: "",
+            icon: "terminal",
+            order: 20,
+            section: "operations",
+          },
+        ],
+      },
+      health: { status: "healthy", details: { actions_registered: 3 } },
+    },
   ],
 })
 
 const demoStatus = parsePlatformStatusResponse({
   status: "healthy",
-  version: "0.1.0",
-  plugins: { total: 8, running: 8, degraded: 0, stopped: 0, error: 0 },
+  version: "0.2.0",
+  plugins: { total: 12, running: 12, degraded: 0, stopped: 0, error: 0 },
+})
+
+const demoOperatorIdentity = parseOperatorIdentityResponse({
+  identity: "sre-demo@example.com",
+  source: "demo",
+  role: "admin",
+  groups: ["sre-admin"],
 })
 
 function checkSignal(signal?: AbortSignal) {
@@ -339,5 +487,10 @@ export const demoApi: ReliaForgeApi = {
 
   async runPluginAction() {
     throw new Error("Lifecycle actions are unavailable in the read-only demo.")
+  },
+
+  async getOperatorIdentity(signal) {
+    checkSignal(signal)
+    return parseOperatorIdentityResponse(demoOperatorIdentity)
   },
 }

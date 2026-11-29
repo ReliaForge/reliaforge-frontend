@@ -25,7 +25,7 @@ Page -> hook -> API function -> HTTP client -> backend
 - `/platform` — 后端摘要与插件概览挂件；
 - `/plugins` — 插件列表；
 - `/plugins/{plugin_id}` — 插件详情；
-- `/p/{plugin_id}/*` — 动态 ESM 插件工作台；
+- `/p/{plugin_id}/*` — 插件工作台（动态 ESM 与 Schema 驱动）；
 - `/about` — 项目和安装链接。
 
 中英文共用无前缀路由（旧的 `/zh/*` 书签会自动重定向到 `/*`）。正常构建使用 `BrowserRouter`，
@@ -49,7 +49,8 @@ npm run test:e2e:demo
 ```
 
 [在线演示](https://demo.reliaforge.dev/)校验与正常构建相同的响应结构。它读取相互独立的
-`demo` 和 `runbook` 静态数据，不提供启停操作，也不发送 API 请求。按照
+12 个插件静态目录数据（包含 `demo`、`runbook`、9 个官方 ESM 工作台与 `ops_runbooks`），
+不提供启停操作，也不发送 API 请求。按照
 [项目快速开始](https://docs.reliaforge.dev/zh/guide/getting-started.html)可以在本地运行后端。
 
 ## 添加界面功能

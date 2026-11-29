@@ -1,6 +1,7 @@
 import type { ReliaForgeApi } from "@/api/adapter"
 import { api } from "@/api/client"
 import {
+  parseOperatorIdentityResponse,
   parsePlatformStatusResponse,
   parsePluginListResponse,
   parsePluginView,
@@ -31,5 +32,10 @@ export const httpApi: ReliaForgeApi = {
       timeout: PLUGIN_ACTION_TIMEOUT_MS,
     })
     return parsePluginView(response.data)
+  },
+
+  async getOperatorIdentity(signal) {
+    const response = await api.get<unknown>("/me", { signal })
+    return parseOperatorIdentityResponse(response.data)
   },
 }

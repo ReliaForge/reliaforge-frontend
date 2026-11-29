@@ -5,6 +5,8 @@ import type {
   HealthStatus,
   JsonObject,
   JsonValue,
+  OperatorIdentityResponse,
+  OperatorRole,
   PlatformStatusResponse,
   PluginAction,
   PluginDependency,
@@ -109,7 +111,7 @@ function dependency(value: unknown): PluginDependency {
 
 function uiMode(value: unknown): FrontendUiMode {
   if (value === undefined) return "none"
-  if (value === "none" || value === "esm") return value
+  if (value === "none" || value === "esm" || value === "schema") return value
   return invalid("plugin.frontend.ui_mode")
 }
 
@@ -235,5 +237,23 @@ export function parsePlatformStatusResponse(value: unknown): PlatformStatusRespo
     status: source.status,
     version: stringValue(source.version, "status.version"),
     plugins: pluginSummary(source.plugins),
+  }
+}
+
+function operatorRole(value: unknown): OperatorRole {
+  if (value === "viewer" || value === "operator" || value === "admin") return value
+  return invalid("identity.role")
+}
+
+export function parseOperatorIdentityResponse(value: unknown): OperatorIdentityResponse {
+  const source = record(value, "identity")
+  const identity = stringValue(source.identity, "identity.identity")
+  if (identity.trim().length === 0) invalid("identity.identity")
+
+  return {
+    identity,
+    source: stringValue(source.source, "identity.source"),
+    role: operatorRole(source.role),
+    groups: stringList(source.groups, "identity.groups"),
   }
 }

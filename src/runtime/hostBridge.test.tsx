@@ -52,6 +52,20 @@ describe("hostBridge and @reliaforge/plugin-sdk", () => {
             </sdk.StatGrid>
             <sdk.RowActions inline={[{ id: "open", label: "Open", onClick: () => undefined }]} />
             <sdk.Button type="button">Action</sdk.Button>
+            <sdk.CodeDiffViewer
+              title="deploy.yaml"
+              oldValue={"replicas: 1\nimage: v1"}
+              newValue={"replicas: 2\nimage: v1"}
+            />
+            <sdk.TargetSwitcher
+              label="Cluster"
+              targets={[
+                { id: "prod", label: "prod-us-east", status: "healthy", meta: "1.30" },
+                { id: "staging", label: "staging-eu", status: "degraded" },
+              ]}
+              value="prod"
+              onChange={() => undefined}
+            />
             <sdk.Sheet open={false} onClose={() => undefined} title="Hidden">
               Body
             </sdk.Sheet>
@@ -65,6 +79,10 @@ describe("hostBridge and @reliaforge/plugin-sdk", () => {
     expect(screen.getByText("Healthy")).toBeInTheDocument()
     expect(screen.getByText("12%")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Action" })).toBeInTheDocument()
+    expect(screen.getByTestId("code-diff-viewer")).toBeInTheDocument()
+    expect(screen.getByText("deploy.yaml")).toBeInTheDocument()
+    expect(screen.getByTestId("target-switcher")).toBeInTheDocument()
+    expect(screen.getByText("prod-us-east")).toBeInTheDocument()
   })
 
   it("throws a clear error when the host bridge is missing", () => {

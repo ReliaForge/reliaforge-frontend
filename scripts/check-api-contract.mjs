@@ -25,8 +25,10 @@ const REQUIRED_FRONTEND_FIELDS = [
   "style_url",
 ]
 const REQUIRED_NAV_ITEM_FIELDS = ["label", "label_zh", "path", "icon", "order", "section"]
+const REQUIRED_IDENTITY_FIELDS = ["identity", "source", "role", "groups"]
 const ACTIONS = ["restart", "start", "stop"]
-const UI_MODES = ["esm", "none"]
+const UI_MODES = ["esm", "none", "schema"]
+const OPERATOR_ROLES = ["admin", "operator", "viewer"]
 
 function resolveSchema(document, schema) {
   if (!schema || typeof schema !== "object") return schema
@@ -46,6 +48,7 @@ function endpointErrors(document) {
     ["/api/v1/live", "get"],
     ["/api/v1/ready", "get"],
     ["/api/v1/status", "get"],
+    ["/api/v1/me", "get"],
     ["/api/v1/plugins", "get"],
     ["/api/v1/plugins/{plugin_id}", "get"],
     ["/api/v1/plugins/{plugin_id}/start", "post"],
@@ -80,7 +83,7 @@ function frontendErrors(document, pluginView) {
   const uiModeSchema = resolveSchema(document, frontendSchema.properties.ui_mode)
   const uiModes = [...(uiModeSchema?.enum ?? [])].sort()
   if (JSON.stringify(uiModes) !== JSON.stringify(UI_MODES)) {
-    errors.push("FrontendView.ui_mode enum must contain esm and none")
+    errors.push("FrontendView.ui_mode enum must contain esm, none, and schema")
   }
   const navItemSchema = resolveSchema(document, frontendSchema.properties.nav?.items)
   if (!navItemSchema?.properties) {
@@ -91,6 +94,25 @@ function frontendErrors(document, pluginView) {
         errors.push(`FrontendNavItem missing field: ${field}`)
       }
     }
+  }
+  return errors
+}
+
+function identityErrors(document) {
+  const identitySchema = resolveSchema(document, document.components?.schemas?.OperatorIdentityResponse)
+  if (!identitySchema?.properties) {
+    return ["missing schema: OperatorIdentityResponse"]
+  }
+  const errors = []
+  for (const field of REQUIRED_IDENTITY_FIELDS) {
+    if (!identitySchema.properties[field]) {
+      errors.push(`OperatorIdentityResponse missing field: ${field}`)
+    }
+  }
+  const roleSchema = resolveSchema(document, identitySchema.properties.role)
+  const roles = [...(roleSchema?.enum ?? [])].sort()
+  if (JSON.stringify(roles) !== JSON.stringify(OPERATOR_ROLES)) {
+    errors.push("OperatorIdentityResponse.role enum must contain admin, operator, and viewer")
   }
   return errors
 }
@@ -114,6 +136,7 @@ export function validateApiContract(document) {
 
   errors.push(...dependencyErrors(document, pluginView))
   errors.push(...frontendErrors(document, pluginView))
+  errors.push(...identityErrors(document))
   return errors
 }
 

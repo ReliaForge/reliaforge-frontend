@@ -12,6 +12,7 @@ import {
 import { PageHeader } from "@/components/common/PageHeader"
 import { StatePanel } from "@/components/common/StatePanel"
 import { ConfirmActionDialog } from "@/components/ops/ConfirmActionDialog"
+import { CodeDiffViewer } from "@/components/ops/CodeDiffViewer"
 import { DataTable } from "@/components/ops/DataTable"
 import { LogViewer } from "@/components/ops/LogViewer"
 import { RelativeTime } from "@/components/ops/RelativeTime"
@@ -20,6 +21,7 @@ import { Sheet } from "@/components/ops/Sheet"
 import { Sparkline } from "@/components/ops/Sparkline"
 import { StatGrid, StatTile } from "@/components/ops/StatGrid"
 import { Status, StatusBadge, StatusDot } from "@/components/ops/Status"
+import { TargetSwitcher } from "@/components/ops/TargetSwitcher"
 import { TerminalPane } from "@/components/ops/TerminalPane"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -67,6 +69,8 @@ export function buildHostBridge(): ReliaForgeHostBridge {
     ConfirmActionDialog,
     LogViewer,
     TerminalPane,
+    CodeDiffViewer,
+    TargetSwitcher,
     apiFetch,
     createEventSource,
     createWebSocketUrl,

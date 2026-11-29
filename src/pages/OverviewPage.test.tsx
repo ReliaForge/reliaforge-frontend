@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { getPlatformStatus, listPlugins } from "@/api/plugins"
@@ -103,8 +103,52 @@ describe("OverviewPage", () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => expect(screen.getByTestId("overview-plugin-widgets")).toBeInTheDocument())
+    const widgetsSection = await screen.findByTestId("overview-plugin-widgets")
+    const widgetWrapper = widgetsSection.querySelector('[data-rf-plugin="infra_overview"]')
+    expect(widgetWrapper).toHaveClass("min-w-0", "md:col-span-2")
+    expect(widgetWrapper?.firstElementChild).toHaveClass("min-w-0", "overflow-hidden")
     expect(screen.getByText("Infrastructure Status")).toBeInTheDocument()
     expect(screen.getByText("Nodes healthy: 3/3")).toBeInTheDocument()
+  })
+
+  it("excludes unconfigured optional plugins from Needs attention while keeping true degraded plugins counted", async () => {
+    const basePlugin: PluginView = {
+      id: "proxmox",
+      name: "Proxmox VE",
+      version: "1.0.0",
+      description: "PVE",
+      api_version: "v1",
+      state: "running",
+      available_actions: [],
+      dependencies: [],
+      capabilities: [],
+      settings_schema: {},
+      frontend: {
+        category: "Infrastructure",
+        ui_mode: "esm",
+        nav: [],
+        provides_themes: [],
+        entry_url: null,
+        style_url: null,
+      },
+      health: { status: "degraded", details: { configured: false } },
+    }
+    const realDegraded: PluginView = {
+      ...basePlugin,
+      id: "edge_health",
+      name: "Edge Health",
+      health: { status: "degraded", details: { configured: true } },
+    }
+    vi.mocked(getPlatformStatus).mockResolvedValue({
+      status: "degraded",
+      version: "0.2.0",
+      plugins: { total: 2, running: 2, degraded: 2, stopped: 0, error: 0 },
+    })
+    vi.mocked(listPlugins).mockResolvedValue({ plugins: [basePlugin, realDegraded] })
+
+    render(<MemoryRouter><OverviewPage mode="platform" /></MemoryRouter>)
+
+    const summary = await screen.findByTestId("overview-summary")
+    expect(summary).toHaveTextContent("Needs attention1")
   })
 })

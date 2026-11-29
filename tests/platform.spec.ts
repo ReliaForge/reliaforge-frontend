@@ -18,6 +18,10 @@ test("plugin catalog and generic detail display both manifest-backed plugins", a
   await expect(page.getByText("demo", { exact: true })).toBeVisible()
   await expect(page.getByText("^1.0.0", { exact: true })).toBeVisible()
   await expect(page.getByText("runbook.preview", { exact: true })).toBeVisible()
+  const settingsTable = page.getByTestId("settings-schema-table")
+  await expect(settingsTable).toBeVisible()
+  await expect(settingsTable).toContainText("RELIAFORGE_RUNBOOK_STEPS")
+  await page.getByTestId("raw-schema-toggle").click()
   await expect(page.getByText('"maxItems": 10', { exact: false })).toBeVisible()
 })
 
@@ -31,8 +35,11 @@ test("lifecycle controls follow the backend action contract after a transition",
   })
 
   await page.goto("/plugins/runbook")
-  page.once("dialog", (dialog) => dialog.accept())
   await page.getByRole("button", { name: "Stop" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole("button", { name: "Confirm" }).click()
+  await expect(dialog).toHaveCount(0)
 
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0)
@@ -180,7 +187,167 @@ test("mounts infra_overview directly on / and keeps platform overview on /platfo
   if (testInfo.project.name === "mobile-chromium") {
     await page.getByRole("button", { name: "Open navigation" }).click()
   }
-  await page.getByRole("link", { name: "Platform", exact: true }).click()
+  await expect(page.locator("aside").getByRole("link", { name: "Platform", exact: true })).toHaveCount(0)
+
+  await page.goto("/platform")
   await expect(page).toHaveURL(/\/platform$/)
   await expect(page.getByRole("heading", { name: "Platform", exact: true })).toBeVisible()
+
+  await page.goto("/plugins")
+  await expect(page).toHaveURL(/\/plugins$/)
+  const summaryBar = page.getByTestId("platform-runtime-summary")
+  await expect(summaryBar).toBeVisible()
+  await expect(summaryBar).toContainText("Healthy")
+  await expect(summaryBar).toContainText("v0.2.0")
+  await expect(summaryBar).toContainText("Running")
+})
+
+test("shell toggles dark theme and EN/ZH locale on desktop and mobile", async ({ page }, testInfo) => {
+  await page.route("**/api/v1/status", (route) =>
+    route.fulfill({ json: { status: "healthy", version: "0.2.0", plugins: { total: 2, running: 2, degraded: 0, stopped: 0, error: 0 } } }),
+  )
+  await page.route("**/api/v1/plugins", (route) => route.fulfill({ json: { plugins } }))
+
+  await page.goto("/plugins")
+  const isMobile = testInfo.project.name === "mobile-chromium"
+  const themeToggle = page.getByTestId(isMobile ? "mobile-theme-toggle" : "theme-toggle")
+  const localeToggle = page.getByTestId(isMobile ? "mobile-locale-toggle" : "locale-toggle")
+
+  await expect(page.locator("html")).not.toHaveClass(/\bdark\b/)
+  await themeToggle.click()
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/)
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 12, 14)")
+  await themeToggle.click()
+  await expect(page.locator("html")).not.toHaveClass(/\bdark\b/)
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  await expect(page.getByRole("heading", { name: "Plugins", exact: true })).toBeVisible()
+  await localeToggle.click()
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
+  await expect(page.getByRole("heading", { name: "插件", exact: true })).toBeVisible()
+  await localeToggle.click()
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  await expect(page.getByRole("heading", { name: "Plugins", exact: true })).toBeVisible()
+})
+
+test("renders operator RBAC badge, navigates via CommandPalette, and executes ui_mode:schema runbooks", async ({ page }, testInfo) => {
+  const schemaPlugin = {
+    id: "ops_runbooks",
+    name: "Python Runbooks",
+    version: "1.0.0",
+    description: "Schema-driven Python operations runbooks",
+    api_version: "v1",
+    state: "running",
+    available_actions: [],
+    dependencies: [],
+    capabilities: ["runbooks.schema"],
+    settings_schema: {},
+    frontend: {
+      category: "Operations",
+      ui_mode: "schema",
+      nav: [{ label: "Runbooks", label_zh: "运维手册", path: "", icon: "terminal", order: 20, section: "operations" }],
+      provides_themes: [],
+      entry_url: null,
+      style_url: null,
+    },
+    health: { status: "healthy", details: null },
+  }
+
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({
+      json: { identity: "alice@example.com", source: "proxy", role: "operator", groups: ["sre-ops"] },
+    }),
+  )
+  await page.route("**/api/v1/status", (route) =>
+    route.fulfill({ json: { status: "healthy", version: "0.2.0", plugins: { total: 1, running: 1, degraded: 0, stopped: 0, error: 0 } } }),
+  )
+  await page.route("**/api/v1/plugins", (route) => route.fulfill({ json: { plugins: [schemaPlugin] } }))
+  await page.route("**/api/v1/plugins/ops_runbooks", (route) => route.fulfill({ json: schemaPlugin }))
+  await page.route("**/api/v1/plugins/ops_runbooks/spec", (route) =>
+    route.fulfill({
+      json: {
+        plugin_id: "ops_runbooks",
+        title: "Python Operations Runbooks",
+        description: "Live schema-driven runbooks",
+        actions: [
+          {
+            id: "cache.purge",
+            title: "Purge Edge Cache",
+            risk: "reversible",
+            minimum_role: "operator",
+            confirm: true,
+            parameters_schema: {
+              type: "object",
+              required: ["namespace"],
+              properties: {
+                namespace: { type: "string", title: "Namespace", enum: ["edge-api", "static-assets"], default: "edge-api" },
+              },
+            },
+          },
+        ],
+        recent_runs: [],
+      },
+    }),
+  )
+  await page.route("**/api/v1/plugins/ops_runbooks/actions/cache.purge/preview", async (route) => {
+    const body = route.request().postDataJSON() as { params?: { namespace?: string } }
+    expect(body.params).toEqual({ namespace: "edge-api" })
+    await route.fulfill({
+      json: {
+        token: "example-preview-token",
+        action_id: "cache.purge",
+        target: "edge-api",
+        risk: "reversible",
+        summary: "Purge keys in edge-api.",
+        warnings: ["Origin traffic may increase briefly."],
+        expires_at: "2026-11-29T12:00:00Z",
+      },
+    })
+  })
+  await page.route("**/api/v1/plugins/ops_runbooks/actions/cache.purge/execute", async (route) => {
+    const body = route.request().postDataJSON() as { token?: string }
+    expect(body.token).toBe("example-preview-token")
+    await route.fulfill({
+      json: {
+        run_id: "run-101",
+        audit_id: "audit-101",
+        action_id: "cache.purge",
+        status: "succeeded",
+        summary: "Purged 128 keys in edge-api",
+        logs: [{ timestamp: "2026-11-29T01:00:00Z", level: "INFO", message: "Evicted 128 keys in edge-api" }],
+        result: { namespace: "edge-api", evicted_keys: 128 },
+      },
+    })
+  })
+
+  await page.goto("/plugins")
+  if (testInfo.project.name === "mobile-chromium") {
+    await page.getByRole("button", { name: "Open navigation" }).click()
+  }
+  await expect(page.getByTestId("operator-identity-badge")).toContainText("alice@example.com")
+  await expect(page.getByTestId("operator-role-badge")).toContainText("Operator")
+  if (testInfo.project.name === "mobile-chromium") {
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("button", { name: "Open navigation" })).toHaveAttribute("aria-expanded", "false")
+  }
+
+  await page.keyboard.press("Control+k")
+  const palette = page.getByTestId("command-palette")
+  await expect(palette).toBeVisible()
+  await palette.getByRole("combobox").fill("Runbooks")
+  await palette.getByRole("combobox").press("Enter")
+
+  await expect(page).toHaveURL(/\/p\/ops_runbooks$/)
+  await expect(page.getByRole("heading", { name: "Python Operations Runbooks" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Preview & Run" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("Purge keys in edge-api.")
+  await dialog.getByRole("button", { name: "Confirm" }).click()
+  await expect(dialog).toHaveCount(0)
+
+  const output = page.getByTestId("runbook-output-panel")
+  await expect(output).toBeVisible()
+  await expect(output).toContainText("Evicted 128 keys in edge-api")
+  await expect(output).toContainText('"evicted_keys": 128')
 })

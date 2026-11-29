@@ -18,7 +18,16 @@ export interface JsonObject {
 
 export type FrontendNavSection = "workspace" | "operations" | "platform"
 
-export type FrontendUiMode = "none" | "esm"
+export type FrontendUiMode = "none" | "esm" | "schema"
+
+export type OperatorRole = "viewer" | "operator" | "admin"
+
+export interface OperatorIdentityResponse {
+  identity: string
+  source: string
+  role: OperatorRole
+  groups: string[]
+}
 
 export interface FrontendNavItem {
   label: string

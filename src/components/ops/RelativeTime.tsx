@@ -14,20 +14,14 @@ function parseDateValue(value: string | number | Date | null | undefined): Date 
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
-export function RelativeTime({ value, className }: RelativeTimeProps) {
+function RelativeTimeDisplay({ date, className }: { date: Date; className?: string }) {
   const { locale } = useLocale()
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const date = parseDateValue(value)
 
   useEffect(() => {
-    if (!date) return
     const timer = window.setInterval(() => setNowMs(Date.now()), REFRESH_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [date])
-
-  if (!date) {
-    return <span className={cn("text-muted", className)}>—</span>
-  }
+  }, [])
 
   const label = formatRelativeTime(date, nowMs, locale)
   const absolute = date.toLocaleString(locale === "zh" ? "zh-CN" : "en-US")
@@ -41,4 +35,14 @@ export function RelativeTime({ value, className }: RelativeTimeProps) {
       {label}
     </time>
   )
+}
+
+export function RelativeTime({ value, className }: RelativeTimeProps) {
+  const date = parseDateValue(value)
+
+  if (!date) {
+    return <span className={cn("text-muted", className)}>—</span>
+  }
+
+  return <RelativeTimeDisplay key={date.getTime()} date={date} className={className} />
 }

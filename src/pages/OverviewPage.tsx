@@ -11,10 +11,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import type { AsyncResource } from "@/hooks/useAsyncResource"
 import { usePlatformStatus, usePlugins } from "@/hooks/usePlugins"
+import { countEffectiveAttention } from "@/i18n/pluginPresentation"
 import { useLocale } from "@/i18n/useLocale"
 import { cn } from "@/lib/utils"
 import { usePluginRuntime, type RegisteredOverviewWidget } from "@/runtime/PluginRuntimeProvider"
-import type { PlatformStatusResponse } from "@/types/plugin"
+import type { PlatformStatusResponse, PluginView } from "@/types/plugin"
 
 export interface OverviewPageProps {
   mode?: "overview" | "platform"
@@ -29,10 +30,16 @@ function getOverviewSnapshot(status: ReturnType<typeof usePlatformStatus>, catal
   return { status: status.data, catalog: catalog.data }
 }
 
-function OverviewMetrics({ status }: { status: PlatformStatusResponse }) {
+function OverviewMetrics({
+  status,
+  plugins,
+}: {
+  status: PlatformStatusResponse
+  plugins: PluginView[]
+}) {
   const { t } = useLocale()
   const summary = status.plugins
-  const attention = summary.degraded + summary.error
+  const attention = countEffectiveAttention(summary, plugins)
 
   return (
     <section aria-label={t("overview.summaryLabel")} data-testid="overview-summary">
@@ -82,10 +89,10 @@ function OverviewWidgets({ widgets }: { widgets: RegisteredOverviewWidget[] }) {
             <div
               key={`${widget.pluginId}:${widget.id}`}
               data-rf-plugin={widget.pluginId}
-              className={cn(widget.span === 2 && "md:col-span-2")}
+              className={cn("min-w-0", widget.span === 2 && "md:col-span-2")}
             >
               <PluginErrorBoundary pluginId={widget.pluginId}>
-                <Card>
+                <Card className="min-w-0 overflow-hidden">
                   <CardHeader>
                     <h3 className="text-sm font-semibold text-ink">
                       {locale === "zh" ? (widget.titleZh ?? widget.title) : widget.title}
@@ -136,7 +143,7 @@ function OverviewContent({
         }
       />
 
-      <OverviewMetrics status={snapshot.status} />
+      <OverviewMetrics status={snapshot.status} plugins={snapshot.catalog.plugins} />
       <OverviewWidgets widgets={runtime.widgets} />
 
       <section className="space-y-3">

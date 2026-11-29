@@ -181,6 +181,7 @@ export interface RelativeTimeProps {
 
 export interface StatGridProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode
+  columns?: 1 | 2 | 3 | 4 | 5 | 6
   className?: string
 }
 
@@ -285,6 +286,33 @@ export interface TerminalPaneProps {
   minHeight?: number | string
 }
 
+export interface CodeDiffViewerProps {
+  unifiedDiff?: string
+  oldValue?: string
+  newValue?: string
+  title?: string
+  viewMode?: "unified" | "split"
+  emptyText?: string
+  className?: string
+}
+
+export type TargetSwitcherStatus = "healthy" | "degraded" | "offline"
+
+export interface TargetSwitcherItem {
+  id: string
+  label: string
+  status?: TargetSwitcherStatus
+  meta?: string
+}
+
+export interface TargetSwitcherProps {
+  targets: TargetSwitcherItem[]
+  value: string
+  onChange: (id: string) => void
+  label?: string
+  className?: string
+}
+
 export interface ApiFetchOptions {
   method?: string
   body?: unknown
@@ -367,6 +395,8 @@ export const Sparkline = createSdkComponent<SparklineProps>("Sparkline")
 export const ConfirmActionDialog = createSdkComponent<ConfirmActionDialogProps>("ConfirmActionDialog")
 export const LogViewer = createSdkComponent<LogViewerProps>("LogViewer")
 export const TerminalPane = createSdkComponent<TerminalPaneProps>("TerminalPane")
+export const CodeDiffViewer = createSdkComponent<CodeDiffViewerProps>("CodeDiffViewer")
+export const TargetSwitcher = createSdkComponent<TargetSwitcherProps>("TargetSwitcher")
 export const PluginLink = createSdkComponent<PluginLinkProps>("PluginLink")
 
 export function apiFetch<T = unknown>(path: string, options?: ApiFetchOptions): Promise<T> {

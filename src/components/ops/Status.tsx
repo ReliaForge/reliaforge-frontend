@@ -30,11 +30,17 @@ const STATUS_SPECS: Record<string, StatusSpec> = {
   failed: { tone: "danger", en: "Failed", zh: "失败" },
   firing: { tone: "danger", en: "Firing", zh: "告警中" },
   active: { tone: "danger", en: "Active", zh: "触发中" },
+  danger: { tone: "danger", en: "Critical", zh: "严重" },
+  critical: { tone: "danger", en: "Critical", zh: "严重" },
   denied: { tone: "danger", en: "Denied", zh: "已拒绝" },
   blocked: { tone: "danger", en: "Blocked", zh: "已拦截" },
   stopped: { tone: "neutral", en: "Stopped", zh: "已停止" },
   offline: { tone: "neutral", en: "Offline", zh: "离线" },
-  suppressed: { tone: "neutral", en: "Suppressed", zh: "已静默" },
+  unavailable: { tone: "neutral", en: "Unavailable", zh: "不可用" },
+  unconfigured: { tone: "neutral", en: "Not configured", zh: "未配置" },
+  inhibited: { tone: "neutral", en: "Inhibited", zh: "已抑制" },
+  suppressed: { tone: "neutral", en: "Inhibited", zh: "已抑制" },
+  silenced: { tone: "neutral", en: "Silenced", zh: "已静默" },
   unknown: { tone: "neutral", en: "Unknown", zh: "未知" },
 }
 
