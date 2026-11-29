@@ -35,7 +35,14 @@
   --inverse-ink: 236 238 241;
   --inverse-muted: 148 156 168;
   --code-ink: 214 246 230;
+  --brand-steel: 15 23 42;
   --shadow: 17 24 39;
+}
+
+@layer components {
+  .brand-mark {
+    color: rgb(var(--brand-steel));
+  }
 }
 
 * {
@@ -94,12 +101,8 @@ a {
   --inverse-ink: 236 238 241;
   --inverse-muted: 148 156 168;
   --code-ink: 167 243 208;
+  --brand-steel: 241 245 249;
   --shadow: 0 0 0;
-}
-
-:root.dark .brand-mark,
-:root[data-theme="dark"] .brand-mark {
-  filter: brightness(0) invert(1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -134,11 +137,8 @@ a {
     --inverse-ink: 236 238 241;
     --inverse-muted: 148 156 168;
     --code-ink: 167 243 208;
+    --brand-steel: 241 245 249;
     --shadow: 0 0 0;
-  }
-
-  :root:not([data-theme="light"]) .brand-mark {
-    filter: brightness(0) invert(1);
   }
 }
 

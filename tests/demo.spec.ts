@@ -21,7 +21,34 @@ async function assertNoHorizontalOverflow(page: Page) {
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth)
 }
 
+const BRAND_STEEL_LIGHT = "rgb(15, 23, 42)"
+const BRAND_STEEL_DARK = "rgb(241, 245, 249)"
+const BRAND_EMERALD = "rgb(16, 185, 129)"
+
+async function assertBrandMark(page: Page, containerSelector: "aside" | "header", theme: "light" | "dark") {
+  await expect(page.locator("img.brand-mark")).toHaveCount(0)
+  const mark = page.locator(`${containerSelector} svg.brand-mark`)
+  await expect(mark).toBeVisible()
+  await expect(mark).toHaveAttribute("viewBox", "0 0 32 32")
+  await expect(mark).toHaveAttribute("aria-hidden", "true")
+  await expect(mark).toHaveCSS("filter", "none")
+  await expect(mark).toHaveCSS("color", theme === "dark" ? BRAND_STEEL_DARK : BRAND_STEEL_LIGHT)
+  const hardy = mark.locator("rect")
+  await expect(hardy).toHaveAttribute("fill", "#10b981")
+  await expect(hardy).toHaveCSS("fill", BRAND_EMERALD)
+}
+
+async function assertIconLinks(page: Page) {
+  await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("type", "image/svg+xml")
+  await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg")
+  await expect(page.locator('head link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/mark.png")
+  expect((await page.request.get("./favicon.svg")).status()).toBe(200)
+  expect((await page.request.get("./mark.png")).status()).toBe(200)
+}
+
 async function verifyOverviewAndPalette(page: Page) {
+  await assertIconLinks(page)
+  await assertBrandMark(page, "aside", "light")
   await expect(page.getByTestId("demo-notice")).toContainText("Read-only demo")
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: "pve-prod-01" })).toBeVisible()
@@ -48,6 +75,7 @@ async function verifyOverviewAndPalette(page: Page) {
   await page.getByTestId("theme-toggle").click()
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 12, 14)")
+  await assertBrandMark(page, "aside", "dark")
 
   await page.keyboard.press("Control+k")
   await expect(palette).toBeVisible()
@@ -254,6 +282,7 @@ test("read-only demo explores all official workspaces and runbooks without API t
   await page.goto("./#/")
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible()
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 12, 14)")
+  await assertBrandMark(page, "aside", "dark")
   await assertNoHorizontalOverflow(page)
   expect(apiRequests).toEqual([])
 })
@@ -336,6 +365,7 @@ test("read-only demo redirects legacy /zh routes and keeps mobile navigation usa
   await page.goto("./#/zh/about?lang=zh")
   await expect(page).toHaveURL(/#\/about\?lang=zh$/)
   await expect(page.getByTestId("demo-notice")).toBeVisible()
+  await assertBrandMark(page, "header", "light")
   await assertNoHorizontalOverflow(page)
   await page.getByRole("button", { name: "打开导航" }).click()
   await expect(page.getByRole("button", { name: "关闭导航" })).toBeFocused()
@@ -349,6 +379,7 @@ test("read-only demo redirects legacy /zh routes and keeps mobile navigation usa
   await page.goto("./#/p/observability?tab=service_map&lang=zh")
   await expect(page.getByTestId("service-flow-map-panel")).toBeVisible()
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 12, 14)")
+  await assertBrandMark(page, "header", "dark")
   await assertNoHorizontalOverflow(page)
 
   await page.goto("./#/p/ops_runbooks?lang=zh")

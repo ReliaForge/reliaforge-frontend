@@ -1,4 +1,45 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
+
+const BRAND_STEEL_LIGHT = "rgb(15, 23, 42)"
+const BRAND_STEEL_DARK = "rgb(241, 245, 249)"
+const BRAND_EMERALD = "rgb(16, 185, 129)"
+
+async function assertBrandMark(page: Page, containerSelector: "aside" | "header", theme: "light" | "dark") {
+  await expect(page.locator("img.brand-mark")).toHaveCount(0)
+  const mark = page.locator(`${containerSelector} svg.brand-mark`)
+  await expect(mark).toBeVisible()
+  await expect(mark).toHaveAttribute("viewBox", "0 0 32 32")
+  await expect(mark).toHaveAttribute("aria-hidden", "true")
+  await expect(mark).toHaveCSS("filter", "none")
+  await expect(mark).toHaveCSS("color", theme === "dark" ? BRAND_STEEL_DARK : BRAND_STEEL_LIGHT)
+
+  const paths = mark.locator("path")
+  await expect(paths).toHaveCount(2)
+  await expect(paths.nth(0)).toHaveAttribute("fill", "currentColor")
+  await expect(paths.nth(1)).toHaveAttribute("fill", "currentColor")
+
+  const hardy = mark.locator("rect")
+  await expect(hardy).toHaveAttribute("x", "23.2")
+  await expect(hardy).toHaveAttribute("y", "7")
+  await expect(hardy).toHaveAttribute("width", "6.2")
+  await expect(hardy).toHaveAttribute("height", "6.5")
+  await expect(hardy).toHaveAttribute("rx", "1.5")
+  await expect(hardy).toHaveAttribute("fill", "#10b981")
+  await expect(hardy).toHaveCSS("fill", BRAND_EMERALD)
+}
+
+async function assertIconLinks(page: Page) {
+  const icon = page.locator('head link[rel="icon"]')
+  await expect(icon).toHaveAttribute("type", "image/svg+xml")
+  await expect(icon).toHaveAttribute("href", "/favicon.svg")
+  const appleIcon = page.locator('head link[rel="apple-touch-icon"]')
+  await expect(appleIcon).toHaveAttribute("href", "/mark.png")
+  const svgResp = await page.request.get("/favicon.svg")
+  expect(svgResp.status()).toBe(200)
+  expect(await svgResp.text()).toContain('fill="#10b981"')
+  const pngResp = await page.request.get("/mark.png")
+  expect(pngResp.status()).toBe(200)
+}
 
 const plugins = [
   { id: "demo", name: "Demo", version: "1.0.0", description: "Neutral example", api_version: "v1", state: "running", available_actions: [], dependencies: [], capabilities: ["demo.greeting"], settings_schema: { type: "object", properties: { greeting: { type: "string" } } }, frontend: { category: "Examples" }, health: { status: "healthy", details: { service_running: true } } },
@@ -210,15 +251,20 @@ test("shell toggles dark theme and EN/ZH locale on desktop and mobile", async ({
 
   await page.goto("/plugins")
   const isMobile = testInfo.project.name === "mobile-chromium"
+  const markScope = isMobile ? "header" : "aside"
   const themeToggle = page.getByTestId(isMobile ? "mobile-theme-toggle" : "theme-toggle")
   const localeToggle = page.getByTestId(isMobile ? "mobile-locale-toggle" : "locale-toggle")
 
+  await assertIconLinks(page)
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/)
+  await assertBrandMark(page, markScope, "light")
   await themeToggle.click()
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 12, 14)")
+  await assertBrandMark(page, markScope, "dark")
   await themeToggle.click()
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/)
+  await assertBrandMark(page, markScope, "light")
 
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(page.getByRole("heading", { name: "Plugins", exact: true })).toBeVisible()

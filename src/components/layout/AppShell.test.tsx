@@ -514,4 +514,25 @@ describe("AppShell operator identity and command palette integration", () => {
     await user.click(screen.getByTestId("mobile-locale-toggle"))
     expect(screen.getByTestId("location-readout")).toHaveTextContent("/about?view=full&lang=zh#top")
   })
+
+  it("renders inline Concept A1 SVG BrandMark in both sidebar and mobile header without img tags", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <AppShell><p>Body</p></AppShell>
+      </MemoryRouter>,
+    )
+
+    expect(container.querySelectorAll("img.brand-mark")).toHaveLength(0)
+    expect(container.querySelector('img[src*="reliaforge-mark"]')).toBeNull()
+
+    const sidebarMark = container.querySelector("aside svg.brand-mark")
+    const headerMark = container.querySelector("header svg.brand-mark")
+    for (const mark of [sidebarMark, headerMark]) {
+      expect(mark).not.toBeNull()
+      expect(mark).toHaveAttribute("viewBox", "0 0 32 32")
+      expect(mark).toHaveAttribute("aria-hidden", "true")
+      expect(mark?.querySelectorAll('path[fill="currentColor"]')).toHaveLength(2)
+      expect(mark?.querySelector('rect[fill="#10b981"]')).not.toBeNull()
+    }
+  })
 })

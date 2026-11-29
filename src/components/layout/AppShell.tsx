@@ -40,6 +40,7 @@ import {
   type RefObject,
 } from "react"
 import { NavLink, useLocation, useNavigate, type Location } from "react-router-dom"
+import { BrandMark } from "@/components/common/BrandMark"
 import { CommandPalette } from "@/components/layout/CommandPalette"
 import { DemoNotice } from "@/components/layout/DemoNotice"
 import { Badge, type BadgeProps } from "@/components/ui/badge"
@@ -157,7 +158,6 @@ type PluginNavIndicator =
   | { kind: "tag"; status: "unconfigured"; label: string }
 
 const focusableSelector = "a[href], button:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])"
-const brandMarkPath = `${import.meta.env.BASE_URL}reliaforge-mark.png`
 
 function getCommandShortcutLabel(): string {
   if (typeof navigator === "undefined") return "Ctrl+K"
@@ -379,7 +379,7 @@ function SidebarBrandHeader({
         className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         onClick={onClose}
       >
-        <img src={brandMarkPath} alt="" className="brand-mark h-8 w-8 object-contain" aria-hidden="true" />
+        <BrandMark className="h-8 w-8 shrink-0" />
         <span className="text-sm font-semibold tracking-tight">ReliaForge</span>
       </NavLink>
       <Button
@@ -576,7 +576,7 @@ function MobileTopBar({
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
         </Button>
-        <img src={brandMarkPath} alt="" className="brand-mark ml-1 h-7 w-7 shrink-0 object-contain" aria-hidden="true" />
+        <BrandMark className="ml-1 h-7 w-7 shrink-0" />
         <span className="min-w-0 truncate text-sm font-semibold">ReliaForge</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button
