@@ -2,7 +2,12 @@
 
 All notable changes to ReliaForge Frontend are documented here.
 
-## Unreleased
+## 0.2.1 - 2026-12-13
+
+- Read the console footer and demo status version from `package.json`.
+- Update the development dependencies `cross-spawn` to 7.1.2 and `minimatch` to 11.0.12.
+
+## 0.2.0 - 2026-11-29
 
 - Describe ReliaForge as a plugin-based operations platform in both console languages and guides.
 - Show safe health details and the time plugin status was last read.

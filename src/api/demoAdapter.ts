@@ -1,3 +1,4 @@
+import { version as consoleVersion } from "../../package.json"
 import type { ReliaForgeApi } from "@/api/adapter"
 import {
   parseOperatorIdentityResponse,
@@ -452,7 +453,7 @@ const demoCatalog = parsePluginListResponse({
 
 const demoStatus = parsePlatformStatusResponse({
   status: "healthy",
-  version: "0.2.0",
+  version: consoleVersion,
   plugins: { total: 12, running: 12, degraded: 0, stopped: 0, error: 0 },
 })
 

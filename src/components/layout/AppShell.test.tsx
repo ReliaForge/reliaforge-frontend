@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { version } from "../../../package.json"
 import { getOperatorIdentity, listPlugins } from "@/api/plugins"
 import { AppShell } from "@/components/layout/AppShell"
 import { LocaleProvider } from "@/i18n/LocaleProvider"
@@ -250,7 +251,7 @@ describe("AppShell dynamic plugin navigation and compact footer controls", () =>
     expect(container.querySelector('[data-status="healthy"]')).not.toBeInTheDocument()
     expect(container.querySelector('[data-status="degraded"]')).not.toBeInTheDocument()
     expect(container.querySelector('[data-status="unconfigured"]')).toHaveTextContent("未配置")
-    expect(screen.getByText("v0.2.0")).toBeInTheDocument()
+    expect(screen.getByText(`v${version}`)).toBeInTheDocument()
 
     const themeToggle = screen.getByTestId("theme-toggle")
     expect(themeToggle).toBeInTheDocument()
@@ -363,7 +364,7 @@ describe("AppShell operator identity and command palette integration", () => {
     expect(roleBadge).toHaveAttribute("data-role", role)
     expect(roleBadge).toHaveTextContent(en)
     expect(roleBadge).toHaveClass(toneClass)
-    expect(screen.getByText("v0.2.0")).toBeInTheDocument()
+    expect(screen.getByText(`v${version}`)).toBeInTheDocument()
 
     unmount()
 
@@ -391,7 +392,7 @@ describe("AppShell operator identity and command palette integration", () => {
     await waitFor(() => expect(getOperatorIdentity).toHaveBeenCalledTimes(1))
     await act(async () => Promise.resolve())
     expect(screen.queryByTestId("operator-identity-badge")).not.toBeInTheDocument()
-    expect(screen.getByText("v0.2.0")).toBeInTheDocument()
+    expect(screen.getByText(`v${version}`)).toBeInTheDocument()
 
     unmount()
 
@@ -405,7 +406,7 @@ describe("AppShell operator identity and command palette integration", () => {
     await waitFor(() => expect(getOperatorIdentity).toHaveBeenCalledTimes(2))
     await act(async () => Promise.resolve())
     expect(screen.queryByTestId("operator-identity-badge")).not.toBeInTheDocument()
-    expect(screen.getByText("v0.2.0")).toBeInTheDocument()
+    expect(screen.getByText(`v${version}`)).toBeInTheDocument()
   })
 
   it("opens CommandPalette from sidebar trigger (closing mobile drawer) and mobile header trigger", async () => {

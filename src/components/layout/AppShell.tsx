@@ -1,3 +1,4 @@
+import { version as consoleVersion } from "../../../package.json"
 import {
   Activity,
   AlertTriangle,
@@ -514,7 +515,7 @@ function SidebarFooter({ operator }: { operator: OperatorIdentityResponse | null
     <div className="mt-auto pt-3">
       <OperatorIdentityFooter operator={operator} />
       <div className="flex items-center justify-between gap-2 px-1.5">
-        <p className="px-1 font-mono text-[11px] text-muted/70 tabular-nums">v0.2.0</p>
+        <p className="px-1 font-mono text-[11px] text-muted/70 tabular-nums">v{consoleVersion}</p>
         <div className="flex items-center gap-1">
           <button
             type="button"

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { version } from "../../package.json"
 import { demoApi } from "@/api/demoAdapter"
 
 describe("demoApi", () => {
@@ -8,7 +9,7 @@ describe("demoApi", () => {
       demoApi.listPlugins(),
     ])
 
-    expect(status.version).toBe("0.2.0")
+    expect(status.version).toBe(version)
     expect(status.plugins).toEqual({
       total: 12,
       running: 12,
