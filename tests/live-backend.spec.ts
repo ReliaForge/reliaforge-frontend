@@ -1,4 +1,8 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
+
+function currentState(page: Page) {
+  return page.locator("section").filter({ has: page.getByRole("heading", { name: "Current state" }) })
+}
 
 test("live backend exposes both running plugins through the generic catalog", async ({ page }) => {
   test.skip(process.env.RELIAFORGE_E2E_LIVE !== "1", "Set RELIAFORGE_E2E_LIVE=1 for the cross-repository smoke.")
@@ -6,7 +10,7 @@ test("live backend exposes both running plugins through the generic catalog", as
   await expect(page.getByTestId("plugin-card")).toHaveCount(2)
   const runbookCard = page.getByTestId("plugin-card").filter({ hasText: "Runbook Preview" })
   await runbookCard.getByRole("link", { name: "Inspect Runbook Preview" }).click()
-  await expect(page.getByText("healthy", { exact: true })).toBeVisible()
+  await expect(currentState(page).getByText("healthy", { exact: true })).toBeVisible()
   await expect(page.getByText("runbook.preview", { exact: true })).toBeVisible()
   await expect(page.getByText("^1.0.0", { exact: true })).toBeVisible()
 })
@@ -32,6 +36,6 @@ test("live backend executes an authorized lifecycle transition", async ({ page }
   const response = await restartResponse
   expect(response.status()).toBe(200)
   await expect(response.json()).resolves.toMatchObject({ id: "runbook", state: "running" })
-  await expect(page.getByText("running", { exact: true })).toBeVisible()
+  await expect(currentState(page).getByText("running", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Restart" })).toBeEnabled()
 })
